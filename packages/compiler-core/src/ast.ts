@@ -1,3 +1,15 @@
+/**
+ * 抽象语法树 (AST) 节点类型定义
+ * 
+ * 这个文件定义了 Vue 编译器使用的所有 AST 节点类型，包括：
+ * - 基础节点类型（元素、文本、注释等）
+ * - JavaScript AST 节点类型（用于代码生成）
+ * - SSR 特定的节点类型
+ * - 各种工具函数用于创建 AST 节点
+ * 
+ * Vue 模板是 HTML 的平台无关超集（仅语法层面），可以通过平台特定的编译器声明更多命名空间。
+ */
+
 import { isString } from '@vue/shared'
 import {
   CREATE_BLOCK,
@@ -16,90 +28,140 @@ import type { PropsExpression } from './transforms/transformElement'
 import type { ImportItem, TransformContext } from './transform'
 import type { Node as BabelNode } from '@babel/types'
 
-// Vue template is a platform-agnostic superset of HTML (syntax only).
-// More namespaces can be declared by platform specific compilers.
+/**
+ * 命名空间类型
+ * 用于区分不同的 XML 命名空间（HTML、SVG、MathML）
+ */
 export type Namespace = number
 
+/**
+ * 命名空间枚举
+ * 定义了支持的 XML 命名空间
+ */
 export enum Namespaces {
-  HTML,
-  SVG,
-  MATH_ML,
+  HTML,      // HTML 命名空间
+  SVG,       // SVG 命名空间
+  MATH_ML,   // MathML 命名空间
 }
 
+/**
+ * AST 节点类型枚举
+ * 
+ * 定义了编译器中所有可能的 AST 节点类型，包括：
+ * - 基础节点：根节点、元素、文本、注释等
+ * - 表达式节点：简单表达式、插值表达式、复合表达式等
+ * - 属性和指令节点
+ * - 容器节点：条件分支、循环等
+ * - 代码生成节点：VNode 调用、JS 表达式等
+ * - SSR 专用节点：块语句、模板字面量等
+ */
 export enum NodeTypes {
-  ROOT,
-  ELEMENT,
-  TEXT,
-  COMMENT,
-  SIMPLE_EXPRESSION,
-  INTERPOLATION,
-  ATTRIBUTE,
-  DIRECTIVE,
-  // containers
-  COMPOUND_EXPRESSION,
-  IF,
-  IF_BRANCH,
-  FOR,
-  TEXT_CALL,
-  // codegen
-  VNODE_CALL,
-  JS_CALL_EXPRESSION,
-  JS_OBJECT_EXPRESSION,
-  JS_PROPERTY,
-  JS_ARRAY_EXPRESSION,
-  JS_FUNCTION_EXPRESSION,
-  JS_CONDITIONAL_EXPRESSION,
-  JS_CACHE_EXPRESSION,
+  // 基础节点类型
+  ROOT,                      // 根节点
+  ELEMENT,                   // 元素节点
+  TEXT,                      // 文本节点
+  COMMENT,                   // 注释节点
+  SIMPLE_EXPRESSION,         // 简单表达式节点
+  INTERPOLATION,             // 插值表达式节点
+  ATTRIBUTE,                 // 属性节点
+  DIRECTIVE,                 // 指令节点
+  
+  // 容器节点类型
+  COMPOUND_EXPRESSION,       // 复合表达式节点
+  IF,                        // 条件节点
+  IF_BRANCH,                 // 条件分支节点
+  FOR,                       // 循环节点
+  TEXT_CALL,                 // 文本调用节点
+  
+  // 代码生成节点类型
+  VNODE_CALL,               // VNode 调用节点
+  JS_CALL_EXPRESSION,       // JS 函数调用表达式
+  JS_OBJECT_EXPRESSION,     // JS 对象表达式
+  JS_PROPERTY,              // JS 对象属性
+  JS_ARRAY_EXPRESSION,      // JS 数组表达式
+  JS_FUNCTION_EXPRESSION,   // JS 函数表达式
+  JS_CONDITIONAL_EXPRESSION, // JS 条件表达式
+  JS_CACHE_EXPRESSION,      // JS 缓存表达式
 
-  // ssr codegen
-  JS_BLOCK_STATEMENT,
-  JS_TEMPLATE_LITERAL,
-  JS_IF_STATEMENT,
-  JS_ASSIGNMENT_EXPRESSION,
-  JS_SEQUENCE_EXPRESSION,
-  JS_RETURN_STATEMENT,
+  // SSR 代码生成节点类型
+  JS_BLOCK_STATEMENT,       // JS 块语句
+  JS_TEMPLATE_LITERAL,      // JS 模板字面量
+  JS_IF_STATEMENT,          // JS if 语句
+  JS_ASSIGNMENT_EXPRESSION, // JS 赋值表达式
+  JS_SEQUENCE_EXPRESSION,   // JS 序列表达式
+  JS_RETURN_STATEMENT,      // JS 返回语句
 }
 
+/**
+ * 元素类型枚举
+ * 
+ * 区分不同类型的元素节点
+ */
 export enum ElementTypes {
-  ELEMENT,
-  COMPONENT,
-  SLOT,
-  TEMPLATE,
+  ELEMENT,    // 普通 HTML 元素
+  COMPONENT,  // Vue 组件
+  SLOT,       // 插槽
+  TEMPLATE,   // 模板元素
 }
 
+/**
+ * AST 节点基础接口
+ * 
+ * 所有 AST 节点都必须实现的基础接口
+ */
 export interface Node {
-  type: NodeTypes
-  loc: SourceLocation
+  type: NodeTypes          // 节点类型
+  loc: SourceLocation      // 源码位置信息
 }
 
-// The node's range. The `start` is inclusive and `end` is exclusive.
-// [start, end)
+/**
+ * 源码位置信息接口
+ * 
+ * 记录节点在源码中的位置范围，开始位置包含，结束位置不包含 [start, end)
+ */
 export interface SourceLocation {
-  start: Position
-  end: Position
-  source: string
+  start: Position          // 起始位置
+  end: Position           // 结束位置
+  source: string          // 源码片段
 }
 
+/**
+ * 源码中的位置信息
+ * 
+ * 记录具体的行、列和偏移量信息
+ */
 export interface Position {
-  offset: number // from start of file
-  line: number
-  column: number
+  offset: number          // 从文件开始的字符偏移量
+  line: number           // 行号
+  column: number         // 列号
 }
 
+/**
+ * 可作为父节点的节点类型联合
+ * 这些节点可以包含子节点
+ */
 export type ParentNode = RootNode | ElementNode | IfBranchNode | ForNode
 
+/**
+ * 表达式节点类型联合
+ * 包括简单表达式和复合表达式
+ */
 export type ExpressionNode = SimpleExpressionNode | CompoundExpressionNode
 
+/**
+ * 模板子节点类型联合
+ * 定义了可以作为模板子元素的所有节点类型
+ */
 export type TemplateChildNode =
-  | ElementNode
-  | InterpolationNode
-  | CompoundExpressionNode
-  | TextNode
-  | CommentNode
-  | IfNode
-  | IfBranchNode
-  | ForNode
-  | TextCallNode
+  | ElementNode              // 元素节点
+  | InterpolationNode        // 插值节点
+  | CompoundExpressionNode   // 复合表达式节点
+  | TextNode                 // 文本节点
+  | CommentNode             // 注释节点
+  | IfNode                  // 条件节点
+  | IfBranchNode            // 条件分支节点
+  | ForNode                 // 循环节点
+  | TextCallNode            // 文本调用节点
 
 export interface RootNode extends Node {
   type: NodeTypes.ROOT

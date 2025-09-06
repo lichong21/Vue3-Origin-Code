@@ -1,3 +1,13 @@
+/**
+ * Vue 单文件组件样式编译器
+ * 负责编译处理 <style> 块，支持：
+ * - 预处理器 (Sass, Less, Stylus等)
+ * - 作用域CSS (scoped)
+ * - CSS模块 (CSS Modules)
+ * - CSS变量注入
+ * - PostCSS插件处理
+ */
+
 import postcss, {
   type LazyResult,
   type Message,
@@ -17,57 +27,102 @@ import type { RawSourceMap } from 'source-map-js'
 import { cssVarsPlugin } from './style/cssVars'
 import postcssModules from 'postcss-modules'
 
+/**
+ * SFC 样式编译选项接口
+ * 定义编译单文件组件样式时的配置参数
+ */
 export interface SFCStyleCompileOptions {
+  /** 样式源代码 */
   source: string
+  /** 文件名，用于错误报告 */
   filename: string
+  /** 组件ID，用于作用域CSS */
   id: string
+  /** 是否启用作用域CSS */
   scoped?: boolean
+  /** 是否移除样式中的空白 */
   trim?: boolean
+  /** 是否为生产模式 */
   isProd?: boolean
+  /** 输入源码映射 */
   inMap?: RawSourceMap
+  /** 预处理器语言类型 */
   preprocessLang?: PreprocessLang
+  /** 预处理器选项 */
   preprocessOptions?: any
+  /** 自定义预处理器require函数 */
   preprocessCustomRequire?: (id: string) => any
+  /** PostCSS选项 */
   postcssOptions?: any
+  /** PostCSS插件数组 */
   postcssPlugins?: any[]
   /**
-   * @deprecated use `inMap` instead.
+   * @deprecated 使用 `inMap` 替代
    */
   map?: RawSourceMap
 }
 
 /**
- * Aligns with postcss-modules
- * https://github.com/css-modules/postcss-modules
+ * CSS模块选项接口
+ * 与 postcss-modules 保持一致
+ * 参见 https://github.com/css-modules/postcss-modules
  */
 export interface CSSModulesOptions {
+  /** 作用域行为：全局或本地 */
   scopeBehaviour?: 'global' | 'local'
+  /** 生成作用域名称的方式 */
   generateScopedName?:
     | string
     | ((name: string, filename: string, css: string) => string)
+  /** 哈希前缀 */
   hashPrefix?: string
+  /** 本地变量命名约定 */
   localsConvention?: 'camelCase' | 'camelCaseOnly' | 'dashes' | 'dashesOnly'
+  /** 是否导出全局变量 */
   exportGlobals?: boolean
+  /** 全局模块路径的正则表达式数组 */
   globalModulePaths?: RegExp[]
 }
 
+/**
+ * SFC 异步样式编译选项接口
+ * 继承自基础样式编译选项，添加异步和CSS模块支持
+ */
 export interface SFCAsyncStyleCompileOptions extends SFCStyleCompileOptions {
+  /** 是否为异步编译 */
   isAsync?: boolean
-  // css modules support, note this requires async so that we can get the
-  // resulting json
+  /** CSS模块支持，注意这需要异步以获取结果JSON */
   modules?: boolean
+  /** CSS模块选项 */
   modulesOptions?: CSSModulesOptions
 }
 
+/**
+ * SFC 样式编译结果接口
+ * 包含编译后的代码、源码映射、错误等信息
+ */
 export interface SFCStyleCompileResults {
+  /** 编译后的CSS代码 */
   code: string
+  /** 源码映射 */
   map: RawSourceMap | undefined
+  /** PostCSS原始结果 */
   rawResult: Result | LazyResult | undefined
+  /** 编译错误列表 */
   errors: Error[]
+  /** CSS模块导出的类名映射 */
   modules?: Record<string, string>
+  /** 依赖文件集合 */
   dependencies: Set<string>
 }
 
+/**
+ * 编译样式（同步版本）
+ * 处理SFC中的样式代码块，应用预处理器、作用域CSS等转换
+ * 
+ * @param options - 样式编译选项
+ * @returns 样式编译结果
+ */
 export function compileStyle(
   options: SFCStyleCompileOptions,
 ): SFCStyleCompileResults {
@@ -77,6 +132,13 @@ export function compileStyle(
   }) as SFCStyleCompileResults
 }
 
+/**
+ * 编译样式（异步版本）
+ * 支持CSS模块等需要异步处理的功能
+ * 
+ * @param options - 异步样式编译选项
+ * @returns 样式编译结果的Promise
+ */
 export function compileStyleAsync(
   options: SFCAsyncStyleCompileOptions,
 ): Promise<SFCStyleCompileResults> {
@@ -86,6 +148,13 @@ export function compileStyleAsync(
   }) as Promise<SFCStyleCompileResults>
 }
 
+/**
+ * 执行样式编译的核心函数
+ * 内部实现，支持同步和异步两种模式
+ * 
+ * @param options - 异步样式编译选项
+ * @returns 样式编译结果或其Promise
+ */
 export function doCompileStyle(
   options: SFCAsyncStyleCompileOptions,
 ): SFCStyleCompileResults | Promise<SFCStyleCompileResults> {

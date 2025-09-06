@@ -1,69 +1,77 @@
+// Vue.js 虚拟 DOM（VNode）系统的核心实现
+// 虚拟节点是 Vue 的渲染系统的基础，用于描述 DOM 结构和属性
+
 import {
-  EMPTY_ARR,
-  PatchFlags,
-  ShapeFlags,
-  SlotFlags,
-  extend,
-  isArray,
-  isFunction,
-  isObject,
-  isOn,
-  isString,
-  normalizeClass,
-  normalizeStyle,
+  EMPTY_ARR,         // 空数组常量
+  PatchFlags,        // 补丁标志，用于优化更新
+  ShapeFlags,        // 形状标志，描述 VNode 的类型
+  SlotFlags,         // 插槽标志
+  extend,            // 对象扩展函数
+  isArray,           // 数组判断函数
+  isFunction,        // 函数判断函数
+  isObject,          // 对象判断函数
+  isOn,              // 事件属性判断函数
+  isString,          // 字符串判断函数
+  normalizeClass,    // 标准化类名函数
+  normalizeStyle,    // 标准化样式函数
 } from '@vue/shared'
 import {
-  type ClassComponent,
-  type Component,
-  type ComponentInternalInstance,
-  type ConcreteComponent,
-  type Data,
-  isClassComponent,
+  type ClassComponent,              // 类组件类型
+  type Component,                   // 组件类型
+  type ComponentInternalInstance,   // 组件内部实例类型
+  type ConcreteComponent,           // 具体组件类型
+  type Data,                        // 数据类型
+  isClassComponent,                 // 类组件判断函数
 } from './component'
-import type { RawSlots } from './componentSlots'
+import type { RawSlots } from './componentSlots'  // 原始插槽类型
 import {
-  type ReactiveFlags,
-  type Ref,
-  isProxy,
-  isRef,
-  toRaw,
+  type ReactiveFlags,  // 响应式标志类型
+  type Ref,            // Ref 类型
+  isProxy,             // 代理对象判断函数
+  isRef,               // Ref 判断函数
+  toRaw,               // 获取原始对象函数
 } from '@vue/reactivity'
-import type { AppContext } from './apiCreateApp'
+import type { AppContext } from './apiCreateApp'  // 应用上下文类型
 import {
-  type Suspense,
-  type SuspenseBoundary,
-  type SuspenseImpl,
-  isSuspense,
+  type Suspense,           // Suspense 组件类型
+  type SuspenseBoundary,   // Suspense 边界类型
+  type SuspenseImpl,       // Suspense 实现类型
+  isSuspense,              // Suspense 判断函数
 } from './components/Suspense'
-import type { DirectiveBinding } from './directives'
-import type { TransitionHooks } from './components/BaseTransition'
-import { warn } from './warning'
+import type { DirectiveBinding } from './directives'  // 指令绑定类型
+import type { TransitionHooks } from './components/BaseTransition'  // 过渡钩子类型
+import { warn } from './warning'  // 警告函数
 import {
-  type Teleport,
-  type TeleportImpl,
-  isTeleport,
+  type Teleport,      // Teleport 组件类型
+  type TeleportImpl,  // Teleport 实现类型
+  isTeleport,         // Teleport 判断函数
 } from './components/Teleport'
 import {
-  currentRenderingInstance,
-  currentScopeId,
+  currentRenderingInstance,  // 当前渲染实例
+  currentScopeId,           // 当前作用域 ID
 } from './componentRenderContext'
-import type { RendererElement, RendererNode } from './renderer'
-import { NULL_DYNAMIC_COMPONENT } from './helpers/resolveAssets'
-import { hmrDirtyComponents } from './hmr'
-import { convertLegacyComponent } from './compat/component'
-import { convertLegacyVModelProps } from './compat/componentVModel'
-import { defineLegacyVNodeProperties } from './compat/renderFn'
-import { ErrorCodes, callWithAsyncErrorHandling } from './errorHandling'
-import type { ComponentPublicInstance } from './componentPublicInstance'
+import type { RendererElement, RendererNode } from './renderer'  // 渲染器类型
+import { NULL_DYNAMIC_COMPONENT } from './helpers/resolveAssets'   // 空动态组件常量
+import { hmrDirtyComponents } from './hmr'                        // HMR 脏组件
+import { convertLegacyComponent } from './compat/component'         // 转换遗留组件
+import { convertLegacyVModelProps } from './compat/componentVModel' // 转换遗留 v-model props
+import { defineLegacyVNodeProperties } from './compat/renderFn'     // 定义遗留 VNode 属性
+import { ErrorCodes, callWithAsyncErrorHandling } from './errorHandling' // 错误处理
+import type { ComponentPublicInstance } from './componentPublicInstance'  // 组件公共实例类型
 
+// 虚拟节点类型的符号常量定义
+// Fragment - 片段节点，用于包装多个子节点而不创建额外的 DOM 节点
 export const Fragment = Symbol.for('v-fgt') as any as {
-  __isFragment: true
+  __isFragment: true  // 片段标记
   new (): {
-    $props: VNodeProps
+    $props: VNodeProps  // props 类型
   }
 }
+// Text - 文本节点，用于表示纯文本内容
 export const Text = Symbol.for('v-txt')
+// Comment - 注释节点，用于表示 HTML 注释
 export const Comment = Symbol.for('v-cmt')
+// Static - 静态节点，用于表示编译时优化的静态内容
 export const Static = Symbol.for('v-stc')
 
 export type VNodeTypes =

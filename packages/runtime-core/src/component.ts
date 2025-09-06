@@ -1,90 +1,94 @@
+// Vue.js 组件系统的核心实现
+// 包含组件实例创建、初始化、更新等核心逻辑
+
 import { type VNode, type VNodeChild, isVNode } from './vnode'
 import {
-  EffectScope,
-  type ReactiveEffect,
-  TrackOpTypes,
-  isRef,
-  markRaw,
-  pauseTracking,
-  proxyRefs,
-  resetTracking,
-  shallowReadonly,
-  track,
+  EffectScope,           // 副作用作用域
+  type ReactiveEffect,   // 响应式副作用类型
+  TrackOpTypes,          // 依赖追踪操作类型
+  isRef,                 // 判断是否为 ref
+  markRaw,               // 标记为原始对象
+  pauseTracking,         // 暂停依赖追踪
+  proxyRefs,             // 代理 refs 对象
+  resetTracking,         // 重置依赖追踪
+  shallowReadonly,       // 浅层只读代理
+  track,                 // 追踪依赖
 } from '@vue/reactivity'
 import {
-  type ComponentPublicInstance,
-  type ComponentPublicInstanceConstructor,
-  PublicInstanceProxyHandlers,
-  RuntimeCompiledPublicInstanceProxyHandlers,
-  createDevRenderContext,
-  exposePropsOnRenderContext,
-  exposeSetupStateOnRenderContext,
-  publicPropertiesMap,
+  type ComponentPublicInstance,              // 组件公共实例类型
+  type ComponentPublicInstanceConstructor,   // 组件公共实例构造器类型
+  PublicInstanceProxyHandlers,               // 公共实例代理处理器
+  RuntimeCompiledPublicInstanceProxyHandlers, // 运行时编译公共实例代理处理器
+  createDevRenderContext,                    // 创建开发渲染上下文
+  exposePropsOnRenderContext,                // 在渲染上下文中暴露 props
+  exposeSetupStateOnRenderContext,           // 在渲染上下文中暴露 setup 状态
+  publicPropertiesMap,                       // 公共属性映射
 } from './componentPublicInstance'
 import {
-  type ComponentPropsOptions,
-  type NormalizedPropsOptions,
-  initProps,
-  normalizePropsOptions,
+  type ComponentPropsOptions,  // 组件 props 选项类型
+  type NormalizedPropsOptions, // 标准化 props 选项类型
+  initProps,                   // 初始化 props
+  normalizePropsOptions,       // 标准化 props 选项
 } from './componentProps'
 import {
-  type InternalSlots,
-  type Slots,
-  type SlotsType,
-  type UnwrapSlotsType,
-  initSlots,
+  type InternalSlots,      // 内部插槽类型
+  type Slots,              // 插槽类型
+  type SlotsType,          // 插槽类型定义
+  type UnwrapSlotsType,    // 解包插槽类型
+  initSlots,               // 初始化插槽
 } from './componentSlots'
-import { warn } from './warning'
-import { ErrorCodes, callWithErrorHandling, handleError } from './errorHandling'
+import { warn } from './warning'  // 警告函数
+import { ErrorCodes, callWithErrorHandling, handleError } from './errorHandling' // 错误处理
 import {
-  type AppConfig,
-  type AppContext,
-  createAppContext,
+  type AppConfig,    // 应用配置类型
+  type AppContext,   // 应用上下文类型
+  createAppContext,  // 创建应用上下文
 } from './apiCreateApp'
-import { type Directive, validateDirectiveName } from './directives'
+import { type Directive, validateDirectiveName } from './directives' // 指令相关
 import {
-  type ComponentOptions,
-  type ComputedOptions,
-  type MethodOptions,
-  applyOptions,
-  resolveMergedOptions,
+  type ComponentOptions,   // 组件选项类型
+  type ComputedOptions,    // 计算属性选项类型
+  type MethodOptions,      // 方法选项类型
+  applyOptions,            // 应用选项
+  resolveMergedOptions,    // 解析合并选项
 } from './componentOptions'
 import {
-  type EmitFn,
-  type EmitsOptions,
-  type EmitsToProps,
-  type ObjectEmitsOptions,
-  type ShortEmitsToObject,
-  emit,
-  normalizeEmitsOptions,
+  type EmitFn,                // 事件发射函数类型
+  type EmitsOptions,          // 事件选项类型
+  type EmitsToProps,          // 事件转 Props 类型
+  type ObjectEmitsOptions,    // 对象形式事件选项类型
+  type ShortEmitsToObject,    // 短事件转对象类型
+  emit,                       // 发射事件函数
+  normalizeEmitsOptions,      // 标准化事件选项
 } from './componentEmits'
 import {
-  EMPTY_OBJ,
-  type IfAny,
-  NOOP,
-  ShapeFlags,
-  extend,
-  getGlobalThis,
-  isArray,
-  isFunction,
-  isObject,
-  isPromise,
-  makeMap,
+  EMPTY_OBJ,         // 空对象常量
+  type IfAny,        // 条件类型工具
+  NOOP,              // 空操作函数
+  ShapeFlags,        // 形状标志
+  extend,            // 扩展对象
+  getGlobalThis,     // 获取全局this
+  isArray,           // 数组判断
+  isFunction,        // 函数判断
+  isObject,          // 对象判断
+  isPromise,         // Promise判断
+  makeMap,           // 创建映射
 } from '@vue/shared'
-import type { SuspenseBoundary } from './components/Suspense'
-import type { CompilerOptions } from '@vue/compiler-core'
-import { markAttrsAccessed } from './componentRenderUtils'
-import { currentRenderingInstance } from './componentRenderContext'
-import { endMeasure, startMeasure } from './profiling'
-import { convertLegacyRenderFn } from './compat/renderFn'
+import type { SuspenseBoundary } from './components/Suspense'     // Suspense 边界类型
+import type { CompilerOptions } from '@vue/compiler-core'          // 编译器选项类型
+import { markAttrsAccessed } from './componentRenderUtils'         // 标记属性已访问
+import { currentRenderingInstance } from './componentRenderContext' // 当前渲染实例
+import { endMeasure, startMeasure } from './profiling'             // 性能测量
+import { convertLegacyRenderFn } from './compat/renderFn'          // 转换遗留渲染函数
 import {
-  type CompatConfig,
-  globalCompatConfig,
-  validateCompatConfig,
+  type CompatConfig,     // 兼容配置类型
+  globalCompatConfig,    // 全局兼容配置
+  validateCompatConfig,  // 验证兼容配置
 } from './compat/compatConfig'
-import type { SchedulerJob } from './scheduler'
-import type { LifecycleHooks } from './enums'
+import type { SchedulerJob } from './scheduler'  // 调度器任务类型
+import type { LifecycleHooks } from './enums'    // 生命周期钩子枚举
 
+// 组件数据类型，用于存储组件的响应式数据
 export type Data = Record<string, unknown>
 
 /**
@@ -121,119 +125,123 @@ export type ComponentInstance<T> = T extends { new (): ComponentPublicInstance }
       : never // not a vue Component
 
 /**
- * For extending allowed non-declared props on components in TSX
+ * 用于在 TSX 中扩展组件上允许的未声明 props
  */
 export interface ComponentCustomProps {}
 
 /**
- * Default allowed non-declared props on component in TSX
+ * TSX 中组件默认允许的未声明 props
  */
 export interface AllowedComponentProps {
-  class?: unknown
-  style?: unknown
+  class?: unknown  // CSS 类名
+  style?: unknown  // 内联样式
 }
 
-// Note: can't mark this whole interface internal because some public interfaces
-// extend it.
+// 注意：不能将整个接口标记为内部，因为一些公共接口扩展了它。
+// 组件内部选项接口
 export interface ComponentInternalOptions {
   /**
-   * @internal
+   * @internal 作用域 ID，用于 CSS 作用域隔离
    */
   __scopeId?: string
   /**
-   * @internal
+   * @internal CSS 模块映射
    */
   __cssModules?: Data
   /**
-   * @internal
+   * @internal HMR（热模块替换）ID
    */
   __hmrId?: string
   /**
-   * Compat build only, for bailing out of certain compatibility behavior
+   * 仅兼容构建使用，用于退出某些兼容性行为
    */
   __isBuiltIn?: boolean
   /**
-   * This one should be exposed so that devtools can make use of it
+   * 这个应该暴露以便开发工具可以使用它
    */
   __file?: string
   /**
-   * name inferred from filename
+   * 从文件名推断的名称
    */
   __name?: string
 }
 
+// 函数式组件接口定义
 export interface FunctionalComponent<
-  P = {},
-  E extends EmitsOptions | Record<string, any[]> = {},
-  S extends Record<string, any> = any,
-  EE extends EmitsOptions = ShortEmitsToObject<E>,
+  P = {},                                                    // Props 类型
+  E extends EmitsOptions | Record<string, any[]> = {},      // Emits 选项类型
+  S extends Record<string, any> = any,                      // Slots 类型
+  EE extends EmitsOptions = ShortEmitsToObject<E>,          // 扩展 Emits 类型
 > extends ComponentInternalOptions {
-  // use of any here is intentional so it can be a valid JSX Element constructor
+  // 这里使用 any 是有意的，以便它可以成为有效的 JSX 元素构造器
   (
-    props: P & EmitsToProps<EE>,
-    ctx: Omit<SetupContext<EE, IfAny<S, {}, SlotsType<S>>>, 'expose'>,
+    props: P & EmitsToProps<EE>,                           // 组件 props
+    ctx: Omit<SetupContext<EE, IfAny<S, {}, SlotsType<S>>>, 'expose'>, // setup 上下文
   ): any
-  props?: ComponentPropsOptions<P>
-  emits?: EE | (keyof EE)[]
-  slots?: IfAny<S, Slots, SlotsType<S>>
-  inheritAttrs?: boolean
-  displayName?: string
-  compatConfig?: CompatConfig
+  props?: ComponentPropsOptions<P>   // props 选项定义
+  emits?: EE | (keyof EE)[]          // 事件发射选项
+  slots?: IfAny<S, Slots, SlotsType<S>> // 插槽类型定义
+  inheritAttrs?: boolean             // 是否继承属性
+  displayName?: string               // 组件显示名称
+  compatConfig?: CompatConfig        // 兼容配置
 }
 
+// 类组件接口定义
 export interface ClassComponent {
-  new (...args: any[]): ComponentPublicInstance<any, any, any, any, any>
-  __vccOpts: ComponentOptions
+  new (...args: any[]): ComponentPublicInstance<any, any, any, any, any> // 构造函数
+  __vccOpts: ComponentOptions  // Vue 类组件选项
 }
 
 /**
- * Concrete component type matches its actual value: it's either an options
- * object, or a function. Use this where the code expects to work with actual
- * values, e.g. checking if its a function or not. This is mostly for internal
- * implementation code.
+ * 具体组件类型匹配其实际值：它可以是一个选项对象或一个函数。
+ * 在代码需要处理实际值的地方使用这个类型，例如检查它是否为函数。
+ * 这主要用于内部实现代码。
  */
 export type ConcreteComponent<
-  Props = {},
-  RawBindings = any,
-  D = any,
-  C extends ComputedOptions = ComputedOptions,
-  M extends MethodOptions = MethodOptions,
-  E extends EmitsOptions | Record<string, any[]> = {},
-  S extends Record<string, any> = any,
+  Props = {},                                       // Props 类型
+  RawBindings = any,                               // 原始绑定类型
+  D = any,                                         // Data 类型
+  C extends ComputedOptions = ComputedOptions,     // Computed 类型
+  M extends MethodOptions = MethodOptions,         // Methods 类型
+  E extends EmitsOptions | Record<string, any[]> = {}, // Emits 类型
+  S extends Record<string, any> = any,             // Slots 类型
 > =
-  | ComponentOptions<Props, RawBindings, D, C, M>
-  | FunctionalComponent<Props, E, S>
+  | ComponentOptions<Props, RawBindings, D, C, M>  // 选项式组件
+  | FunctionalComponent<Props, E, S>               // 函数式组件
 
 /**
- * A type used in public APIs where a component type is expected.
- * The constructor type is an artificial type returned by defineComponent().
+ * 在需要组件类型的公共 API 中使用的类型。
+ * 构造函数类型是由 defineComponent() 返回的人工类型。
  */
 export type Component<
-  Props = any,
-  RawBindings = any,
-  D = any,
-  C extends ComputedOptions = ComputedOptions,
-  M extends MethodOptions = MethodOptions,
-  E extends EmitsOptions | Record<string, any[]> = {},
-  S extends Record<string, any> = any,
+  Props = any,                                     // Props 类型
+  RawBindings = any,                               // 原始绑定类型
+  D = any,                                         // Data 类型
+  C extends ComputedOptions = ComputedOptions,     // Computed 类型
+  M extends MethodOptions = MethodOptions,         // Methods 类型
+  E extends EmitsOptions | Record<string, any[]> = {}, // Emits 类型
+  S extends Record<string, any> = any,             // Slots 类型
 > =
-  | ConcreteComponent<Props, RawBindings, D, C, M, E, S>
-  | ComponentPublicInstanceConstructor<Props>
+  | ConcreteComponent<Props, RawBindings, D, C, M, E, S>  // 具体组件类型
+  | ComponentPublicInstanceConstructor<Props>             // 公共实例构造器类型
 
+// 导出组件选项类型
 export type { ComponentOptions }
 
+// 生命周期钩子类型，可以是函数数组或 null
 type LifecycleHook<TFn = Function> = TFn[] | null
 
-// use `E extends any` to force evaluating type to fix #2362
+// 使用 `E extends any` 强制计算类型以修复 #2362
+// Setup 函数的上下文类型
 export type SetupContext<
-  E = EmitsOptions,
-  S extends SlotsType = {},
+  E = EmitsOptions,        // 事件选项类型
+  S extends SlotsType = {}, // 插槽类型
 > = E extends any
   ? {
-      attrs: Data
-      slots: UnwrapSlotsType<S>
-      emit: EmitFn<E>
-      expose: (exposed?: Record<string, any>) => void
+      attrs: Data                            // 属性对象
+      slots: UnwrapSlotsType<S>             // 插槽对象
+      emit: EmitFn<E>                       // 事件发射函数
+      expose: (exposed?: Record<string, any>) => void // 暴露公共方法的函数
     }
   : never
 

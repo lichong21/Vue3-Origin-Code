@@ -1,3 +1,9 @@
+/**
+ * Vue 单文件组件脚本编译器
+ * 负责编译处理 <script> 和 <script setup> 块
+ * 包括宏展开、类型推断、依赖分析等功能
+ */
+
 import {
   BindingTypes,
   UNREF,
@@ -56,64 +62,66 @@ import { analyzeScriptBindings } from './script/analyzeScriptBindings'
 import { isImportUsed } from './script/importUsageCheck'
 import { processAwait } from './script/topLevelAwait'
 
+/**
+ * SFC 脚本编译选项接口
+ * 定义编译单文件组件脚本时的配置参数
+ */
 export interface SFCScriptCompileOptions {
   /**
-   * Scope ID for prefixing injected CSS variables.
-   * This must be consistent with the `id` passed to `compileStyle`.
+   * 作用域ID，用于CSS变量的前缀
+   * 必须与传递给 `compileStyle` 的 `id` 保持一致
    */
   id: string
   /**
-   * Production mode. Used to determine whether to generate hashed CSS variables
+   * 生产模式标志，用于确定是否生成哈希化的CSS变量
    */
   isProd?: boolean
   /**
-   * Enable/disable source map. Defaults to true.
+   * 启用/禁用源码映射，默认为 true
    */
   sourceMap?: boolean
   /**
-   * https://babeljs.io/docs/en/babel-parser#plugins
+   * Babel解析器插件列表
+   * 参见 https://babeljs.io/docs/en/babel-parser#plugins
    */
   babelParserPlugins?: ParserPlugin[]
   /**
-   * A list of files to parse for global types to be made available for type
-   * resolving in SFC macros. The list must be fully resolved file system paths.
+   * 全局类型文件列表
+   * 用于解析SFC宏中的类型，必须是完全解析的文件系统路径
    */
   globalTypeFiles?: string[]
   /**
-   * Compile the template and inline the resulting render function
-   * directly inside setup().
-   * - Only affects `<script setup>`
-   * - This should only be used in production because it prevents the template
-   * from being hot-reloaded separately from component state.
+   * 编译模板并将渲染函数直接内联到 setup() 中
+   * - 仅影响 `<script setup>`
+   * - 仅应在生产环境使用，因为它阻止模板与组件状态分别进行热重载
    */
   inlineTemplate?: boolean
   /**
-   * Generate the final component as a variable instead of default export.
-   * This is useful in e.g. @vitejs/plugin-vue where the script needs to be
-   * placed inside the main module.
+   * 将最终组件生成为变量而不是默认导出
+   * 在 @vitejs/plugin-vue 等场景中很有用，脚本需要放置在主模块内
    */
   genDefaultAs?: string
   /**
-   * Options for template compilation when inlining. Note these are options that
-   * would normally be passed to `compiler-sfc`'s own `compileTemplate()`, not
-   * options passed to `compiler-dom`.
+   * 内联模板时的编译选项
+   * 注意这些是通常会传递给 `compiler-sfc` 的 `compileTemplate()` 的选项，
+   * 而不是传递给 `compiler-dom` 的选项
    */
   templateOptions?: Partial<SFCTemplateCompileOptions>
   /**
-   * Hoist <script setup> static constants.
-   * - Only enables when one `<script setup>` exists.
+   * 提升 <script setup> 中的静态常量
+   * - 仅在存在一个 `<script setup>` 时启用
    * @default true
    */
   hoistStatic?: boolean
   /**
-   * (**Experimental**) Enable reactive destructure for `defineProps`
+   * (**实验性**) 为 `defineProps` 启用响应式解构
    * @default false
    */
   propsDestructure?: boolean
   /**
-   * File system access methods to be used when resolving types
-   * imported in SFC macros. Defaults to ts.sys in Node.js, can be overwritten
-   * to use a virtual file system for use in browsers (e.g. in REPLs)
+   * 文件系统访问方法
+   * 用于解析SFC宏中导入的类型。在Node.js中默认为ts.sys，
+   * 可以覆盖以使用虚拟文件系统(如在浏览器REPL中使用)
    */
   fs?: {
     fileExists(file: string): boolean
@@ -121,24 +129,38 @@ export interface SFCScriptCompileOptions {
     realpath?(file: string): string
   }
   /**
-   * Transform Vue SFCs into custom elements.
+   * 将Vue SFC转换为自定义元素
    */
   customElement?: boolean | ((filename: string) => boolean)
 }
 
+/**
+ * 导入绑定接口
+ * 记录脚本中导入的符号信息
+ */
 export interface ImportBinding {
+  /** 是否为类型导入 */
   isType: boolean
+  /** 导入的原始名称 */
   imported: string
+  /** 本地名称(重命名后的名称) */
   local: string
+  /** 导入源路径 */
   source: string
+  /** 是否来自setup脚本 */
   isFromSetup: boolean
+  /** 是否在模板中使用 */
   isUsedInTemplate: boolean
 }
 
 /**
- * Compile `<script setup>`
- * It requires the whole SFC descriptor because we need to handle and merge
- * normal `<script>` + `<script setup>` if both are present.
+ * 编译 `<script setup>`
+ * 需要完整的SFC描述符，因为需要处理和合并
+ * 普通 `<script>` + `<script setup>` (如果两者都存在)
+ * 
+ * @param sfc - SFC描述符对象
+ * @param options - 脚本编译选项
+ * @returns 编译后的脚本块
  */
 export function compileScript(
   sfc: SFCDescriptor,

@@ -1,3 +1,15 @@
+/**
+ * 编译器选项配置模块
+ * 
+ * 定义了 Vue 编译器的各种配置选项，包括：
+ * - 解析器选项 (ParserOptions)
+ * - 转换器选项 (TransformOptions) 
+ * - 代码生成选项 (CodegenOptions)
+ * - 完整编译选项 (CompilerOptions)
+ * 
+ * 这些选项控制编译过程的各个阶段的行为
+ */
+
 import type {
   ElementNode,
   Namespace,
@@ -14,86 +26,117 @@ import type {
 import type { CompilerCompatOptions } from './compat/compatConfig'
 import type { ParserPlugin } from '@babel/parser'
 
+/**
+ * 错误处理选项接口
+ * 
+ * 定义了编译过程中错误和警告的处理方式
+ */
 export interface ErrorHandlingOptions {
-  onWarn?: (warning: CompilerError) => void
-  onError?: (error: CompilerError) => void
+  onWarn?: (warning: CompilerError) => void    // 警告处理函数
+  onError?: (error: CompilerError) => void     // 错误处理函数
 }
 
+/**
+ * 解析器选项接口
+ * 
+ * 控制模板解析阶段的行为，继承错误处理选项和兼容性选项
+ */
 export interface ParserOptions
   extends ErrorHandlingOptions,
     CompilerCompatOptions {
   /**
-   * Base mode is platform agnostic and only parses HTML-like template syntax,
-   * treating all tags the same way. Specific tag parsing behavior can be
-   * configured by higher-level compilers.
-   *
-   * HTML mode adds additional logic for handling special parsing behavior in
-   * `<script>`, `<style>`,`<title>` and `<textarea>`.
-   * The logic is handled inside compiler-core for efficiency.
-   *
-   * SFC mode treats content of all root-level tags except `<template>` as plain
-   * text.
+   * 解析模式配置
+   * 
+   * - base 模式：平台无关，仅解析 HTML 类似的模板语法，所有标签处理相同。
+   *   具体的标签解析行为可以由更高级的编译器配置。
+   * 
+   * - html 模式：为 `<script>`、`<style>`、`<title>` 和 `<textarea>` 
+   *   添加特殊解析行为的额外逻辑。为了效率，逻辑在 compiler-core 内处理。
+   * 
+   * - sfc 模式：将除 `<template>` 外的所有根级标签内容视为纯文本。
    */
   parseMode?: 'base' | 'html' | 'sfc'
   /**
-   * Specify the root namespace to use when parsing a template.
-   * Defaults to `Namespaces.HTML` (0).
+   * 指定解析模板时使用的根命名空间
+   * 默认为 `Namespaces.HTML` (0)
    */
   ns?: Namespaces
+  
   /**
-   * e.g. platform native elements, e.g. `<div>` for browsers
+   * 平台原生元素检测函数
+   * 例如浏览器平台的 `<div>` 等原生元素
    */
   isNativeTag?: (tag: string) => boolean
+  
   /**
-   * e.g. native elements that can self-close, e.g. `<img>`, `<br>`, `<hr>`
+   * 自闭合元素检测函数
+   * 例如 `<img>`、`<br>`、`<hr>` 等可以自闭合的原生元素
    */
   isVoidTag?: (tag: string) => boolean
+  
   /**
-   * e.g. elements that should preserve whitespace inside, e.g. `<pre>`
+   * 预格式化元素检测函数
+   * 例如 `<pre>` 等应该保留内部空白字符的元素
    */
   isPreTag?: (tag: string) => boolean
+  
   /**
-   * Platform-specific built-in components e.g. `<Transition>`
+   * 平台特定的内置组件检测函数
+   * 例如 `<Transition>` 等内置组件
    */
   isBuiltInComponent?: (tag: string) => symbol | void
+  
   /**
-   * Separate option for end users to extend the native elements list
+   * 自定义元素检测函数
+   * 为最终用户提供的扩展原生元素列表的选项
    */
   isCustomElement?: (tag: string) => boolean | void
+  
   /**
-   * Get tag namespace
+   * 获取标签命名空间的函数
+   * 用于确定元素应该使用哪个 XML 命名空间
    */
   getNamespace?: (
     tag: string,
     parent: ElementNode | undefined,
     rootNamespace: Namespace,
   ) => Namespace
+  
   /**
+   * 插值表达式分隔符配置
    * @default ['{{', '}}']
    */
   delimiters?: [string, string]
+  
   /**
-   * Whitespace handling strategy
+   * 空白字符处理策略
+   * - preserve: 保留所有空白字符
+   * - condense: 压缩空白字符
    */
   whitespace?: 'preserve' | 'condense'
+  
   /**
-   * Only used for DOM compilers that runs in the browser.
-   * In non-browser builds, this option is ignored.
+   * HTML 实体解码函数
+   * 仅用于在浏览器中运行的 DOM 编译器
+   * 在非浏览器构建中，此选项被忽略
    */
   decodeEntities?: (rawText: string, asAttr: boolean) => string
+  
   /**
-   * Whether to keep comments in the templates AST.
-   * This defaults to `true` in development and `false` in production builds.
+   * 是否在模板 AST 中保留注释
+   * 在开发模式下默认为 `true`，在生产构建中默认为 `false`
    */
   comments?: boolean
+  
   /**
-   * Parse JavaScript expressions with Babel.
+   * 使用 Babel 解析 JavaScript 表达式
    * @default false
    */
   prefixIdentifiers?: boolean
+  
   /**
-   * A list of parser plugins to enable for `@babel/parser`, which is used to
-   * parse expressions in bindings and interpolations.
+   * 要为 `@babel/parser` 启用的解析器插件列表
+   * 用于解析绑定和插值中的表达式
    * https://babeljs.io/docs/en/next/babel-parser#plugins
    */
   expressionPlugins?: ParserPlugin[]
