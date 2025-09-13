@@ -563,18 +563,59 @@ export function toRef<T extends object, K extends keyof T>(
   key: K,
   defaultValue: T[K],
 ): ToRef<Exclude<T[K], undefined>>
+/**
+ * 将值转换为 ref 的通用函数
+ * 
+ * 此函数支持多种输入类型，并返回对应的 ref：
+ * 1. 如果输入已经是 ref，直接返回
+ * 2. 如果输入是函数，创建基于 getter 的只读 ref
+ * 3. 如果输入是对象且有 key 参数，创建对象属性的 ref
+ * 4. 其他情况，创建普通的 ref
+ * 
+ * @param source - 源值，可以是 ref、函数、对象或任意值
+ * @param key - 当 source 是对象时，要创建 ref 的属性键
+ * @param defaultValue - 当属性不存在时的默认值
+ * @returns 对应的 ref 对象
+ * 
+ * @example
+ * ```js
+ * // 1. 已经是 ref，直接返回
+ * const existingRef = ref(1)
+ * const result1 = toRef(existingRef) // 返回 existingRef
+ * 
+ * // 2. 函数输入，创建只读 ref
+ * const getterRef = toRef(() => props.foo) // 每次访问都会调用函数
+ * 
+ * // 3. 对象属性，创建双向绑定的 ref
+ * const state = reactive({ count: 0 })
+ * const countRef = toRef(state, 'count') // 与 state.count 双向绑定
+ * 
+ * // 4. 普通值，创建普通 ref
+ * const valueRef = toRef(42) // 等价于 ref(42)
+ * ```
+ */
 export function toRef(
   source: Record<string, any> | MaybeRef,
   key?: string,
   defaultValue?: unknown,
 ): Ref {
+  // 情况1：如果输入已经是 ref，直接返回，避免重复包装
   if (isRef(source)) {
     return source
-  } else if (isFunction(source)) {
+  } 
+  // 情况2：如果输入是函数，创建基于 getter 的只读 ref
+  // 每次访问 .value 时都会调用这个函数
+  else if (isFunction(source)) {
     return new GetterRefImpl(source) as any
-  } else if (isObject(source) && arguments.length > 1) {
+  } 
+  // 情况3：如果输入是对象且有 key 参数，创建对象属性的 ref
+  // 这个 ref 会与源对象的属性保持双向同步
+  else if (isObject(source) && arguments.length > 1) {
     return propertyToRef(source, key!, defaultValue)
-  } else {
+  } 
+  // 情况4：其他情况，创建普通的 ref
+  // 包括基本类型值、null、undefined 等
+  else {
     return ref(source)
   }
 }

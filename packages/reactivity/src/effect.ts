@@ -414,9 +414,12 @@ const queueEffectSchedulers: EffectScheduler[] = []
 
 /**
  * 触发依赖项相关的所有副作用
- * 遍历依赖项的所有副作用，根据脏检查级别决定是否需要重新执行
- * @param dep - 要触发的依赖项
- * @param dirtyLevel - 脏检查级别
+ * 
+ * 当响应式数据发生变化时，这个函数负责通知所有依赖该数据的副作用进行更新。
+ * 通过脏检查级别优化，避免不必要的副作用执行，并支持自定义调度器。
+ * 
+ * @param dep - 要触发的依赖项，包含所有依赖该响应式数据的副作用
+ * @param dirtyLevel - 脏检查级别，决定副作用的更新优先级
  * @param debuggerEventExtraInfo - 调试信息（仅开发模式）
  */
 export function triggerEffects(
@@ -424,35 +427,82 @@ export function triggerEffects(
   dirtyLevel: DirtyLevels,
   debuggerEventExtraInfo?: DebuggerEventExtraInfo,
 ) {
+  // 第一步：暂停调度系统
+  // 防止在遍历和标记副作用过程中，副作用被意外触发执行
+  // 这确保所有副作用都被正确标记后再统一调度执行
   pauseScheduling()
+  
+  // 第二步：遍历依赖项中的所有副作用
+  // dep 是一个 Map，key 是副作用实例，value 是追踪ID
   for (const effect of dep.keys()) {
-    // dep.get(effect) 的计算成本很高，需要延迟计算并重用结果
+    // 性能优化：延迟计算 dep.get(effect) 的结果
+    // dep.get(effect) 操作成本较高，通过 ??= 操作符实现延迟计算和结果重用
+    // tracking 用于验证副作用是否仍然有效（追踪ID是否匹配）
     let tracking: boolean | undefined
+    
+    // 第三步：第一个条件检查 - 更新副作用的脏状态
     if (
+      // 条件1：当前副作用的脏级别低于触发级别
+      // 只有脏级别较低的副作用才需要更新，避免重复处理
       effect._dirtyLevel < dirtyLevel &&
+      
+      // 条件2：延迟验证副作用是否仍然有效
+      // dep.get(effect) 获取依赖中存储的追踪ID
+      // effect._trackId 是副作用当前的追踪ID  
+      // 如果两者相等，说明副作用仍在追踪这个依赖，是有效的
       (tracking ??= dep.get(effect) === effect._trackId)
     ) {
+      // 标记调度状态：如果副作用之前是干净的，则标记为需要调度
+      // 使用 ||= 操作符，只有当 _shouldSchedule 为 false 时才更新
       effect._shouldSchedule ||= effect._dirtyLevel === DirtyLevels.NotDirty
+      
+      // 更新副作用的脏级别为当前触发级别
       effect._dirtyLevel = dirtyLevel
     }
+    
+    // 第四步：第二个条件检查 - 实际触发副作用
     if (
+      // 条件1：副作用被标记为需要调度
       effect._shouldSchedule &&
+      
+      // 条件2：再次验证副作用有效性（重用之前的计算结果）
+      // 确保在处理过程中副作用没有失效
       (tracking ??= dep.get(effect) === effect._trackId)
     ) {
+      // 第五步：开发模式调试支持
+      // 在开发环境下触发调试回调，帮助开发者追踪副作用的触发过程
       if (__DEV__) {
         effect.onTrigger?.(extend({ effect }, debuggerEventExtraInfo))
       }
+      
+      // 第六步：触发副作用执行
+      // 调用副作用的 trigger 方法，执行副作用的实际逻辑
       effect.trigger()
+      
+      // 第七步：调度处理 - 决定如何执行副作用
       if (
+        // 条件1：副作用当前未在运行 OR 明确允许递归执行
+        // _runnings > 0 表示副作用正在执行，防止无限递归
+        // allowRecurse 允许在某些情况下进行递归调用
         (!effect._runnings || effect.allowRecurse) &&
+        
+        // 条件2：排除计算属性副作用的特殊情况
+        // MaybeDirty_ComputedSideEffect 是计算属性相关的特殊脏级别
         effect._dirtyLevel !== DirtyLevels.MaybeDirty_ComputedSideEffect
       ) {
+        // 重置调度标记，避免同一轮更新中重复调度
         effect._shouldSchedule = false
+        
+        // 如果副作用有自定义调度器，将其加入调度队列
+        // 而不是立即执行，这允许批量处理或异步执行
         if (effect.scheduler) {
           queueEffectSchedulers.push(effect.scheduler)
         }
       }
     }
   }
+  
+  // 第八步：恢复调度系统
+  // 执行调度队列中的所有调度器，统一处理所有需要更新的副作用
   resetScheduling()
 }
